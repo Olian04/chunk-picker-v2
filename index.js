@@ -4240,6 +4240,9 @@ $(document).ready(function() {
 
 // Prevent right-click menu from showing
 window.addEventListener('contextmenu', function(e) {
+    if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) {
+        return;
+    }
     e.preventDefault();
 }, false);
 
@@ -4267,6 +4270,30 @@ jQuery.event.special.mousewheel = {
     setup: function( _, ns, handle ){
         this.addEventListener("mousewheel", handle, { passive: false });
     }
+};
+
+// Letters, numbers, and special characters. Backslash is included so password-manager pastes are not rejected.
+let pinCharsetRe = /^[a-z0-9!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]*$/i;
+
+let pinMeetsRules = function(value) {
+    return pinCharsetRe.test(value) && value.length >= 4 && value.length <= 16;
+};
+
+// Keystrokes still can't add illegal characters or grow past 16. Paste, drop, and autofill keep the clipboard text
+// so a too-long or unusual password shows up instead of the field snapping back to empty.
+let applyPinFieldInput = function(e, prev) {
+    let el = e.target;
+    let value = el.value.replace(/[\r\n]/g, '');
+    if (el.value !== value) {
+        el.value = value;
+    }
+    let inputType = e.originalEvent && e.originalEvent.inputType;
+    let keystroke = inputType === 'insertText' || inputType === 'insertCompositionText';
+    if (keystroke && (!pinCharsetRe.test(value) || value.length > 16)) {
+        el.value = prev;
+        return prev;
+    }
+    return value;
 };
 
 // Once document is loaded, create listeners on page elements
@@ -4311,75 +4338,45 @@ $(document).ready(function() {
     });
 
     $('.pin.new').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePinNew);
-        } else {
-            prevValuePinNew = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                pinNewGood = true;
-                $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
-            } else {
-                pinNewGood = false;
-                $('#create2').prop('disabled', true);
-            }
-        }
+        prevValuePinNew = applyPinFieldInput(e, prevValuePinNew);
+        pinNewGood = pinMeetsRules(prevValuePinNew);
+        $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
     });
 
     $('.pin2.new').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePin2New);
-        } else {
-            prevValuePin2New = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                pin2NewGood = true;
-                $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
-            } else {
-                pin2NewGood = false;
-                $('#create2').prop('disabled', true);
-            }
-        }
+        prevValuePin2New = applyPinFieldInput(e, prevValuePin2New);
+        pin2NewGood = pinMeetsRules(prevValuePin2New);
+        $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
     });
 
     $('.pin.old').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePinOld);
+        prevValuePinOld = applyPinFieldInput(e, prevValuePinOld);
+        if (pinMeetsRules(prevValuePinOld) || prevValuePinOld.length === 0) {
+            pinGood = true;
+            checkIfGood();
         } else {
-            prevValuePinOld = e.target.value;
-            if ((e.target.value.length >= 4 && e.target.value.length <= 16) || e.target.value.length === 0) {
-                pinGood = true;
-                checkIfGood();
-            } else {
-                pinGood = false;
-                $('#access').prop('disabled', true);
-            }
+            pinGood = false;
+            $('#access').prop('disabled', true);
         }
     });
 
     $('.lock-pin').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValueLockPin);
+        prevValueLockPin = applyPinFieldInput(e, prevValueLockPin);
+        if (pinMeetsRules(prevValueLockPin)) {
+            $('#lock-unlock').prop('disabled', false);
+            $('.lock-pin').removeClass('wrong');
         } else {
-            prevValueLockPin = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                $('#lock-unlock').prop('disabled', false);
-                $('.lock-pin').removeClass('wrong');
-            } else {
-                $('#lock-unlock').prop('disabled', true);
-            }
+            $('#lock-unlock').prop('disabled', true);
         }
     });
 
     $('.pin.entry').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValueLockPin);
+        prevValueLockPin = applyPinFieldInput(e, prevValueLockPin);
+        if (pinMeetsRules(prevValueLockPin)) {
+            $('#unlock-entry').prop('disabled', false);
+            $('.pin.entry').removeClass('wrong');
         } else {
-            prevValueLockPin = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                $('#unlock-entry').prop('disabled', false);
-                $('.pin.entry').removeClass('wrong');
-            } else {
-                $('#unlock-entry').prop('disabled', true);
-            }
+            $('#unlock-entry').prop('disabled', true);
         }
     });
 
@@ -4400,48 +4397,34 @@ $(document).ready(function() {
     });
 
     $('.pin.old2.first').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePinOld2);
+        prevValuePinOld2 = applyPinFieldInput(e, prevValuePinOld2);
+        if (pinMeetsRules(prevValuePinOld2)) {
+            pin2Good = true;
+            $('.pin.old2.first').removeClass('wrong');
+            checkIfGood2();
         } else {
-            prevValuePinOld2 = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                pin2Good = true;
-                $('.pin.old2.first').removeClass('wrong');
-                checkIfGood2();
-            } else {
-                pin2Good = false;
-                $('#change-pin').prop('disabled', true);
-            }
+            pin2Good = false;
+            $('#change-pin').prop('disabled', true);
         }
     });
 
     $('.pin.old2.second').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePinOld2Second);
+        prevValuePinOld2Second = applyPinFieldInput(e, prevValuePinOld2Second);
+        pin2SecondGood = pinMeetsRules(prevValuePinOld2Second);
+        if (pin2SecondGood) {
+            checkIfGood2();
         } else {
-            prevValuePinOld2Second = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                pin2SecondGood = true;
-                checkIfGood2();
-            } else {
-                pin2SecondGood = false;
-                $('#change-pin').prop('disabled', true);
-            }
+            $('#change-pin').prop('disabled', true);
         }
     });
 
     $('.pin.old2.third').on('input', function(e) {
-        if (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16) {
-            $(this).val(prevValuePinOld2Third);
+        prevValuePinOld2Third = applyPinFieldInput(e, prevValuePinOld2Third);
+        pin2ThirdGood = pinMeetsRules(prevValuePinOld2Third);
+        if (pin2ThirdGood) {
+            checkIfGood2();
         } else {
-            prevValuePinOld2Third = e.target.value;
-            if (e.target.value.length >= 4 && e.target.value.length <= 16) {
-                pin2ThirdGood = true;
-                checkIfGood2();
-            } else {
-                pin2ThirdGood = false;
-                $('#change-pin').prop('disabled', true);
-            }
+            $('#change-pin').prop('disabled', true);
         }
     });
 
@@ -6095,16 +6078,15 @@ let doneLoading = function() {
     $('.loading').fadeOut(1000).css('pointer-events', 'none');
     setTimeout(() => {
         if ($('.pin.entry').is(':autofill')) {
-            if (!$('.pin.entry').val().match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || $('.pin.entry').val().length > 16) {
-                $(this).val(prevValueLockPin);
+            prevValueLockPin = $('.pin.entry').val().replace(/[\r\n]/g, '');
+            if ($('.pin.entry').val() !== prevValueLockPin) {
+                $('.pin.entry').val(prevValueLockPin);
+            }
+            if (pinMeetsRules(prevValueLockPin)) {
+                $('#unlock-entry').prop('disabled', false);
+                $('.pin.entry').removeClass('wrong');
             } else {
-                prevValueLockPin = $('.pin.entry').val();
-                if ($('.pin.entry').val().length >= 4 && $('.pin.entry').val().length <= 16) {
-                    $('#unlock-entry').prop('disabled', false);
-                    $('.pin.entry').removeClass('wrong');
-                } else {
-                    $('#unlock-entry').prop('disabled', true);
-                }
+                $('#unlock-entry').prop('disabled', true);
             }
         }
     }, 500);

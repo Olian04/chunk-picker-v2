@@ -41,6 +41,14 @@ body::-webkit-scrollbar {
     scrollbar-width: thin;
 }
 
+input, textarea, [contenteditable="true"] {
+    -webkit-user-select: text;
+    -khtml-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+    user-select: text;
+}
+
 body:not(.about):not(.patch):not(.change-password):not(.maps):not(.home) {
     background-color: black;
     color: var(--colorText);
