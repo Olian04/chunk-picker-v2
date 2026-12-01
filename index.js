@@ -4272,8 +4272,7 @@ jQuery.event.special.mousewheel = {
     }
 };
 
-// Letters, numbers, and special characters. Backslash is included so password-manager pastes are not rejected.
-let pinCharsetRe = /^[a-z0-9!"#$%&'()*+,\-./:;<=>?@[\]\\^_`{|}~]*$/i;
+let pinCharsetRe = /^[a-z0-9!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~]*$/i;
 
 let pinMeetsRules = function(value) {
     return pinCharsetRe.test(value) && value.length >= 4 && value.length <= 16;
