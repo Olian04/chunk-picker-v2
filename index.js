@@ -4240,9 +4240,6 @@ $(document).ready(function() {
 
 // Prevent right-click menu from showing
 window.addEventListener('contextmenu', function(e) {
-    if (e.target && e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) {
-        return;
-    }
     e.preventDefault();
 }, false);
 
@@ -4272,77 +4269,30 @@ jQuery.event.special.mousewheel = {
     }
 };
 
-let pinCharsetRe = /^[a-z0-9!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~]*$/i;
-
-let pinMeetsRules = function(value) {
-    return pinCharsetRe.test(value) && value.length >= 4 && value.length <= 16;
-};
-
-let pinFormatMessage = function(value) {
-    if (!value) return '';
-    if (!pinCharsetRe.test(value)) return "Password contains a character that isn't allowed.";
-    if (value.length > 16) return 'Password must be at most 16 characters.';
-    if (value.length < 4) return 'Password must be at least 4 characters.';
+// Do not validate existing passwords (login fields and the old password on change-password).
+// Rules change. Checking them here locks out anyone whose saved password no longer matches,
+// so they cannot log in or change it. Do not set allowAnyExistingPin to false.
+let allowAnyExistingPin = true;
+let pinRuleRe = /^[a-z0-9!"#$%&'()*+,\-./:;<=>?@[\]^_`{|}~]*$/i;
+let pinMeetsRules = function(v) { return pinRuleRe.test(v) && v.length >= 4 && v.length <= 16; };
+let pinFormatMessage = function(v) {
+    if (!v) return '';
+    if (!pinRuleRe.test(v)) return "Password contains a character that isn't allowed.";
+    if (v.length > 16) return 'Password must be at most 16 characters.';
+    if (v.length < 4) return 'Password must be at least 4 characters.';
     return '';
 };
-
-let setPinFormatFeedback = function(inputSelector, messageSelector, message) {
-    $(messageSelector).text(message || '');
-    $(inputSelector).toggleClass('pin-format-wrong', !!message);
+let showPinPairFeedback = function(aSel, bSel, aId, bId) {
+    let a = $(aSel).val() || '', b = $(bSel).val() || '';
+    let aMsg = pinFormatMessage(a), bMsg = pinFormatMessage(b);
+    if (!aMsg && !bMsg && a && b && a !== b) bMsg = 'Passwords do not match.';
+    $(aId).text(aMsg); $(bId).text(bMsg);
+    $(aSel).toggleClass('pin-format-wrong', !!aMsg);
+    $(bSel).toggleClass('pin-format-wrong', !!bMsg);
 };
-
-let refreshCreatePinFeedback = function() {
-    let a = $('.pin.new').val() || '';
-    let b = $('.pin2.new').val() || '';
-    let aMsg = pinFormatMessage(a);
-    let bMsg = pinFormatMessage(b);
-    if (!aMsg && !bMsg && a && b && a !== b) {
-        bMsg = 'Passwords do not match.';
-    }
-    setPinFormatFeedback('.pin.new', '#pin-format-new', aMsg);
-    setPinFormatFeedback('.pin2.new', '#pin-format-new2', bMsg);
-};
-
-let refreshChangePinFeedback = function() {
-    let a = $('.pin.old2.second').val() || '';
-    let b = $('.pin.old2.third').val() || '';
-    let aMsg = pinFormatMessage(a);
-    let bMsg = pinFormatMessage(b);
-    if (!aMsg && !bMsg && a && b && a !== b) {
-        bMsg = 'Passwords do not match.';
-    }
-    setPinFormatFeedback('.pin.old2.second', '#pin-format-change', aMsg);
-    setPinFormatFeedback('.pin.old2.third', '#pin-format-change2', bMsg);
-};
-
-// Do not validate existing passwords against pinCharsetRe / pinMeetsRules / applyPinFieldInput.
-// Used by the old password on change-password (.pin.old2.first) and by login fields
-// (.pin.entry, .lock-pin, .pin.old). Rules have changed before and will change again.
-// Checking them here locks out anyone whose saved password no longer matches the new rules,
-// so they cannot log in or change that password. Only new-password fields are validated.
-let readExistingPin = function(el) {
-    let value = el.value.replace(/[\r\n]/g, '');
-    if (el.value !== value) {
-        el.value = value;
-    }
-    return value;
-};
-
-// Keystrokes still can't add illegal characters or grow past 16. Paste, drop, and autofill keep the clipboard text
-// so a too-long or unusual password shows up instead of the field snapping back to empty.
-let applyPinFieldInput = function(e, prev) {
-    let el = e.target;
-    let value = el.value.replace(/[\r\n]/g, '');
-    if (el.value !== value) {
-        el.value = value;
-    }
-    let inputType = e.originalEvent && e.originalEvent.inputType;
-    let keystroke = inputType === 'insertText' || inputType === 'insertCompositionText';
-    if (keystroke && (!pinCharsetRe.test(value) || value.length > 16)) {
-        el.value = prev;
-        return prev;
-    }
-    return value;
+let isPinPaste = function(e) {
+    let t = e.originalEvent && e.originalEvent.inputType;
+    return t === 'insertFromPaste' || t === 'insertFromPasteAsQuotation' || t === 'insertFromDrop';
 };
 
 // Once document is loaded, create listeners on page elements
@@ -4387,43 +4337,77 @@ $(document).ready(function() {
     });
 
     $('.pin.new').on('input', function(e) {
-        prevValuePinNew = applyPinFieldInput(e, prevValuePinNew);
-        pinNewGood = pinMeetsRules(prevValuePinNew);
-        $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
-        refreshCreatePinFeedback();
+        if (!isPinPaste(e) && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePinNew);
+        } else {
+            prevValuePinNew = e.target.value;
+            if (pinMeetsRules(e.target.value)) {
+                pinNewGood = true;
+                $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
+            } else {
+                pinNewGood = false;
+                $('#create2').prop('disabled', true);
+            }
+        }
+        showPinPairFeedback('.pin.new', '.pin2.new', '#pin-format-new', '#pin-format-new2');
     });
 
     $('.pin2.new').on('input', function(e) {
-        prevValuePin2New = applyPinFieldInput(e, prevValuePin2New);
-        pin2NewGood = pinMeetsRules(prevValuePin2New);
-        $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
-        refreshCreatePinFeedback();
+        if (!isPinPaste(e) && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePin2New);
+        } else {
+            prevValuePin2New = e.target.value;
+            if (pinMeetsRules(e.target.value)) {
+                pin2NewGood = true;
+                $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
+            } else {
+                pin2NewGood = false;
+                $('#create2').prop('disabled', true);
+            }
+        }
+        showPinPairFeedback('.pin.new', '.pin2.new', '#pin-format-new', '#pin-format-new2');
     });
 
-    // Login and old-password fields: readExistingPin only. Do not add format checks here.
     $('.pin.old').on('input', function(e) {
-        prevValuePinOld = readExistingPin(e.target);
-        pinGood = true;
-        checkIfGood();
+        if (!allowAnyExistingPin && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePinOld);
+        } else {
+            prevValuePinOld = e.target.value;
+            if (allowAnyExistingPin || (e.target.value.length >= 4 && e.target.value.length <= 16) || e.target.value.length === 0) {
+                pinGood = true;
+                checkIfGood();
+            } else {
+                pinGood = false;
+                $('#access').prop('disabled', true);
+            }
+        }
     });
 
     $('.lock-pin').on('input', function(e) {
-        prevValueLockPin = readExistingPin(e.target);
-        if (prevValueLockPin.length > 0) {
-            $('#lock-unlock').prop('disabled', false);
-            $('.lock-pin').removeClass('wrong');
+        if (!allowAnyExistingPin && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValueLockPin);
         } else {
-            $('#lock-unlock').prop('disabled', true);
+            prevValueLockPin = e.target.value;
+            if ((allowAnyExistingPin && e.target.value.length > 0) || (e.target.value.length >= 4 && e.target.value.length <= 16)) {
+                $('#lock-unlock').prop('disabled', false);
+                $('.lock-pin').removeClass('wrong');
+            } else {
+                $('#lock-unlock').prop('disabled', true);
+            }
         }
     });
 
     $('.pin.entry').on('input', function(e) {
-        prevValueLockPin = readExistingPin(e.target);
-        if (prevValueLockPin.length > 0) {
-            $('#unlock-entry').prop('disabled', false);
-            $('.pin.entry').removeClass('wrong');
+        if (!allowAnyExistingPin && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValueLockPin);
         } else {
-            $('#unlock-entry').prop('disabled', true);
+            prevValueLockPin = e.target.value;
+            if ((allowAnyExistingPin && e.target.value.length > 0) || (e.target.value.length >= 4 && e.target.value.length <= 16)) {
+                $('#unlock-entry').prop('disabled', false);
+                $('.pin.entry').removeClass('wrong');
+            } else {
+                $('#unlock-entry').prop('disabled', true);
+            }
         }
     });
 
@@ -4443,39 +4427,52 @@ $(document).ready(function() {
         }
     });
 
-    // Old password: readExistingPin only. Do not validate it against the current rules.
     $('.pin.old2.first').on('input', function(e) {
-        prevValuePinOld2 = readExistingPin(e.target);
-        if (prevValuePinOld2.length > 0) {
-            pin2Good = true;
-            $('.pin.old2.first').removeClass('wrong');
-            checkIfGood2();
+        if (!allowAnyExistingPin && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePinOld2);
         } else {
-            pin2Good = false;
-            $('#change-pin').prop('disabled', true);
+            prevValuePinOld2 = e.target.value;
+            if ((allowAnyExistingPin && e.target.value.length > 0) || (e.target.value.length >= 4 && e.target.value.length <= 16)) {
+                pin2Good = true;
+                $('.pin.old2.first').removeClass('wrong');
+                checkIfGood2();
+            } else {
+                pin2Good = false;
+                $('#change-pin').prop('disabled', true);
+            }
         }
     });
 
     $('.pin.old2.second').on('input', function(e) {
-        prevValuePinOld2Second = applyPinFieldInput(e, prevValuePinOld2Second);
-        pin2SecondGood = pinMeetsRules(prevValuePinOld2Second);
-        if (pin2SecondGood) {
-            checkIfGood2();
+        if (!isPinPaste(e) && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePinOld2Second);
         } else {
-            $('#change-pin').prop('disabled', true);
+            prevValuePinOld2Second = e.target.value;
+            if (pinMeetsRules(e.target.value)) {
+                pin2SecondGood = true;
+                checkIfGood2();
+            } else {
+                pin2SecondGood = false;
+                $('#change-pin').prop('disabled', true);
+            }
         }
-        refreshChangePinFeedback();
+        showPinPairFeedback('.pin.old2.second', '.pin.old2.third', '#pin-format-change', '#pin-format-change2');
     });
 
     $('.pin.old2.third').on('input', function(e) {
-        prevValuePinOld2Third = applyPinFieldInput(e, prevValuePinOld2Third);
-        pin2ThirdGood = pinMeetsRules(prevValuePinOld2Third);
-        if (pin2ThirdGood) {
-            checkIfGood2();
+        if (!isPinPaste(e) && (!e.target.value.match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || e.target.value.length > 16)) {
+            $(this).val(prevValuePinOld2Third);
         } else {
-            $('#change-pin').prop('disabled', true);
+            prevValuePinOld2Third = e.target.value;
+            if (pinMeetsRules(e.target.value)) {
+                pin2ThirdGood = true;
+                checkIfGood2();
+            } else {
+                pin2ThirdGood = false;
+                $('#change-pin').prop('disabled', true);
+            }
         }
-        refreshChangePinFeedback();
+        showPinPairFeedback('.pin.old2.second', '.pin.old2.third', '#pin-format-change', '#pin-format-change2');
     });
 
     $('.url').on('input', function(e) {
@@ -5335,8 +5332,6 @@ let prevPage = function(page) {
         $('.entry-home-menu-container').show();
         pin = '';
         $('.pin').val('');
-        refreshCreatePinFeedback();
-        refreshChangePinFeedback();
     } else if (page === 'create3') {
         $('#page3a').hide();
         $('#page2a').show();
@@ -6130,15 +6125,16 @@ let doneLoading = function() {
     $('.loading').fadeOut(1000).css('pointer-events', 'none');
     setTimeout(() => {
         if ($('.pin.entry').is(':autofill')) {
-            prevValueLockPin = $('.pin.entry').val().replace(/[\r\n]/g, '');
-            if ($('.pin.entry').val() !== prevValueLockPin) {
-                $('.pin.entry').val(prevValueLockPin);
-            }
-            if (prevValueLockPin.length > 0) {
-                $('#unlock-entry').prop('disabled', false);
-                $('.pin.entry').removeClass('wrong');
+            if (!allowAnyExistingPin && (!$('.pin.entry').val().match(/^[a-z0-9\!\"\;\#\$\%\&\'\(\)\*\+\,\-\.\/\:\;\<\=\>\?\@\[\]\^\_\`\{\|\}\~]*$/i) || $('.pin.entry').val().length > 16)) {
+                $(this).val(prevValueLockPin);
             } else {
-                $('#unlock-entry').prop('disabled', true);
+                prevValueLockPin = $('.pin.entry').val();
+                if ((allowAnyExistingPin && $('.pin.entry').val().length > 0) || ($('.pin.entry').val().length >= 4 && $('.pin.entry').val().length <= 16)) {
+                    $('#unlock-entry').prop('disabled', false);
+                    $('.pin.entry').removeClass('wrong');
+                } else {
+                    $('#unlock-entry').prop('disabled', true);
+                }
             }
         }
     }, 500);
