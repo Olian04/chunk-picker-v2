@@ -134,7 +134,6 @@
       <div class='block'>
         <div>Enter password to unlock:</div>
         <input class='pin entry' placeholder='Password' type='password' />
-        <div class='pin-format-err' id='pin-format-entry'></div>
         <button id='unlock-entry' class='button' onclick='unlockEntry()' disabled>Unlock map</button>
       </div>
       <div class='block'>
@@ -207,7 +206,6 @@
         <input class='lock-pin' placeholder='Password' type='password' />
         <button id='lock-unlock' onclick='checkPin()'>Unlock</button>
       </div>
-      <div class='pin-format-err' id='pin-format-lock'></div>
     </div>
   </div>
   <div class='menu6'>
@@ -472,7 +470,6 @@
     <div class='mid-err'>Map ID does not exist.</div>
     <div class='home text2'>Old password:</div>
     <span class='password-line'><input class='pin old2 first' placeholder='Password' type='password' /><span class='show-eye' onclick="toggleChangePinVis()"><i class="change-pin-eye1 fa-solid fa-eye"></i></span></span>
-    <div class='pin-format-err' id='pin-format-old'></div>
     <div class='pin-err'>Password is incorrect.</div>
     <div class='home text2'>New password:</div>
     <span class='password-line'><input class='pin old2 second' placeholder='Password' type='password' /><span class='show-eye' onclick="toggleChangePinNewVis()"><i class="change-pin-eye2 fa-solid fa-eye"></i></span></span>
