@@ -134,6 +134,7 @@
       <div class='block'>
         <div>Enter password to unlock:</div>
         <input class='pin entry' placeholder='Password' type='password' />
+        <div class='pin-format-err' id='pin-format-entry'></div>
         <button id='unlock-entry' class='button' onclick='unlockEntry()' disabled>Unlock map</button>
       </div>
       <div class='block'>
@@ -206,6 +207,7 @@
         <input class='lock-pin' placeholder='Password' type='password' />
         <button id='lock-unlock' onclick='checkPin()'>Unlock</button>
       </div>
+      <div class='pin-format-err' id='pin-format-lock'></div>
     </div>
   </div>
   <div class='menu6'>
@@ -430,8 +432,10 @@
       </p>
       <br />
       <span class='password-line'><input class='pin new' placeholder='Password' type='password' /><span class='show-eye' onclick="toggleChangePinCreateVis()"><i class="change-pin-eye0 fa-solid fa-eye"></i></span></span>
+      <div class='pin-format-err' id='pin-format-new'></div>
       <div class='home text'>Re-type Password</div>
       <span class='password-line'><input class='pin2 new' placeholder='Re-type Password' type='password' /><span class='show-eye' onclick="toggleChangePinConfirmCreateVis()"><i class="change-pin-eye02 fa-solid fa-eye"></i></span></span>
+      <div class='pin-format-err' id='pin-format-new2'></div>
       <p class='password-reqs'>
         <b>Passwords must be between 4 and 16 letters long, and can consist of uppercase letters, lowercase letters, numbers, and special characters.</b>
       </p>
@@ -468,11 +472,14 @@
     <div class='mid-err'>Map ID does not exist.</div>
     <div class='home text2'>Old password:</div>
     <span class='password-line'><input class='pin old2 first' placeholder='Password' type='password' /><span class='show-eye' onclick="toggleChangePinVis()"><i class="change-pin-eye1 fa-solid fa-eye"></i></span></span>
+    <div class='pin-format-err' id='pin-format-old'></div>
     <div class='pin-err'>Password is incorrect.</div>
     <div class='home text2'>New password:</div>
     <span class='password-line'><input class='pin old2 second' placeholder='Password' type='password' /><span class='show-eye' onclick="toggleChangePinNewVis()"><i class="change-pin-eye2 fa-solid fa-eye"></i></span></span>
+    <div class='pin-format-err' id='pin-format-change'></div>
     <div class='home text2'>Re-type new password:</div>
     <span class='password-line'><input class='pin old2 third' placeholder='Re-type Password' type='password' /><span class='show-eye' onclick="toggleChangePin2NewVis()"><i class="change-pin-eye3 fa-solid fa-eye"></i></span></span>
+    <div class='pin-format-err' id='pin-format-change2'></div>
     <p class='password-reqs'>
       <b>Passwords must be between 4 and 16 letters long, and can consist of uppercase letters, lowercase letters, numbers, and special characters.</b>
     </p>

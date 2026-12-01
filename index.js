@@ -4278,6 +4278,53 @@ let pinMeetsRules = function(value) {
     return pinCharsetRe.test(value) && value.length >= 4 && value.length <= 16;
 };
 
+let pinFormatMessage = function(value) {
+    if (!value) return '';
+    if (!pinCharsetRe.test(value)) return "Password contains a character that isn't allowed.";
+    if (value.length > 16) return 'Password must be at most 16 characters.';
+    if (value.length < 4) return 'Password must be at least 4 characters.';
+    return '';
+};
+
+let setPinFormatFeedback = function(inputSelector, messageSelector, message) {
+    $(messageSelector).text(message || '');
+    $(inputSelector).toggleClass('pin-format-wrong', !!message);
+};
+
+let refreshCreatePinFeedback = function() {
+    let a = $('.pin.new').val() || '';
+    let b = $('.pin2.new').val() || '';
+    let aMsg = pinFormatMessage(a);
+    let bMsg = pinFormatMessage(b);
+    if (!aMsg && !bMsg && a && b && a !== b) {
+        bMsg = 'Passwords do not match.';
+    }
+    setPinFormatFeedback('.pin.new', '#pin-format-new', aMsg);
+    setPinFormatFeedback('.pin2.new', '#pin-format-new2', bMsg);
+};
+
+let refreshChangePinFeedback = function() {
+    let oldPin = $('.pin.old2.first').val() || '';
+    let a = $('.pin.old2.second').val() || '';
+    let b = $('.pin.old2.third').val() || '';
+    let aMsg = pinFormatMessage(a);
+    let bMsg = pinFormatMessage(b);
+    if (!aMsg && !bMsg && a && b && a !== b) {
+        bMsg = 'Passwords do not match.';
+    }
+    setPinFormatFeedback('.pin.old2.first', '#pin-format-old', pinFormatMessage(oldPin));
+    setPinFormatFeedback('.pin.old2.second', '#pin-format-change', aMsg);
+    setPinFormatFeedback('.pin.old2.third', '#pin-format-change2', bMsg);
+};
+
+let refreshEntryPinFeedback = function() {
+    setPinFormatFeedback('.pin.entry', '#pin-format-entry', pinFormatMessage($('.pin.entry').val() || ''));
+};
+
+let refreshLockPinFeedback = function() {
+    setPinFormatFeedback('.lock-pin', '#pin-format-lock', pinFormatMessage($('.lock-pin').val() || ''));
+};
+
 // Keystrokes still can't add illegal characters or grow past 16. Paste, drop, and autofill keep the clipboard text
 // so a too-long or unusual password shows up instead of the field snapping back to empty.
 let applyPinFieldInput = function(e, prev) {
@@ -4340,12 +4387,14 @@ $(document).ready(function() {
         prevValuePinNew = applyPinFieldInput(e, prevValuePinNew);
         pinNewGood = pinMeetsRules(prevValuePinNew);
         $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
+        refreshCreatePinFeedback();
     });
 
     $('.pin2.new').on('input', function(e) {
         prevValuePin2New = applyPinFieldInput(e, prevValuePin2New);
         pin2NewGood = pinMeetsRules(prevValuePin2New);
         $('#create2').prop('disabled', !(pinNewGood && pin2NewGood && prevValuePinNew === prevValuePin2New));
+        refreshCreatePinFeedback();
     });
 
     $('.pin.old').on('input', function(e) {
@@ -4367,6 +4416,7 @@ $(document).ready(function() {
         } else {
             $('#lock-unlock').prop('disabled', true);
         }
+        refreshLockPinFeedback();
     });
 
     $('.pin.entry').on('input', function(e) {
@@ -4377,6 +4427,7 @@ $(document).ready(function() {
         } else {
             $('#unlock-entry').prop('disabled', true);
         }
+        refreshEntryPinFeedback();
     });
 
     $('.mid-old').on('input', function(e) {
@@ -4405,6 +4456,7 @@ $(document).ready(function() {
             pin2Good = false;
             $('#change-pin').prop('disabled', true);
         }
+        refreshChangePinFeedback();
     });
 
     $('.pin.old2.second').on('input', function(e) {
@@ -4415,6 +4467,7 @@ $(document).ready(function() {
         } else {
             $('#change-pin').prop('disabled', true);
         }
+        refreshChangePinFeedback();
     });
 
     $('.pin.old2.third').on('input', function(e) {
@@ -4425,6 +4478,7 @@ $(document).ready(function() {
         } else {
             $('#change-pin').prop('disabled', true);
         }
+        refreshChangePinFeedback();
     });
 
     $('.url').on('input', function(e) {
@@ -4616,6 +4670,7 @@ let unlock = function() {
     $('.lock-box').show();
     $('.lock-closed').hide();
     $('.lock-pin').val('').removeClass('wrong').focus();
+    refreshLockPinFeedback();
 }
 
 // Copies unlocked chunks/tasks to clipboard
@@ -5143,6 +5198,7 @@ let unlockEntry = function() {
                     setTimeout(function() {
                         $('#entry-menu').css('opacity', 1).hide();
                         $('.pin.entry').val('');
+                        refreshEntryPinFeedback();
                         $('.lock-opened, .pick, #toggleNeighbors, #toggleRemove, .toggleNeighbors.text, .toggleRemove.text, .import, .pinchange, .toggleNeighbors, .toggleRemove, .roll2toggle, .unpicktoggle, .recenttoggle, .highscoretoggle, .settingstoggle, .friendslist, .blacklist-mobile, .open-sticker-mobile, .open-paint-mobile, .taskstoggle').animate({ 'opacity': 1 });
                         roll2On && $('.roll2').animate({ 'opacity': 1 });
                         !isPicking && unpickOn && $('.unpick').animate({ 'opacity': 1 });
@@ -5200,6 +5256,7 @@ let unlockEntry = function() {
                             setTimeout(function() {
                                 $('#entry-menu').css('opacity', 1).hide();
                                 $('.pin.entry').val('');
+                                refreshEntryPinFeedback();
                                 $('.lock-opened, .pick, #toggleNeighbors, #toggleRemove, .toggleNeighbors.text, .toggleRemove.text, .import, .pinchange, .toggleNeighbors, .toggleRemove, .roll2toggle, .unpicktoggle, .recenttoggle, .highscoretoggle, .settingstoggle, .friendslist, .blacklist-mobile, .open-sticker-mobile, .open-paint-mobile, .taskstoggle').animate({ 'opacity': 1 });
                                 roll2On && $('.roll2').animate({ 'opacity': 1 });
                                 !isPicking && unpickOn && $('.unpick').animate({ 'opacity': 1 });
@@ -5284,6 +5341,9 @@ let prevPage = function(page) {
         $('.entry-home-menu-container').show();
         pin = '';
         $('.pin').val('');
+        refreshCreatePinFeedback();
+        refreshChangePinFeedback();
+        refreshEntryPinFeedback();
     } else if (page === 'create3') {
         $('#page3a').hide();
         $('#page2a').show();
@@ -6087,6 +6147,7 @@ let doneLoading = function() {
             } else {
                 $('#unlock-entry').prop('disabled', true);
             }
+            refreshEntryPinFeedback();
         }
     }, 500);
 }

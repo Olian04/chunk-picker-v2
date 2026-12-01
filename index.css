@@ -916,8 +916,23 @@ button.menu2 {
     animation-fill-mode: both;
 }
 
-.wrong {
+.wrong, .pin-format-wrong {
     border: 2px solid red;
+}
+
+.pin-format-err {
+    color: red;
+    width: 80%;
+    margin: 0 auto 10px;
+    text-align: center;
+}
+
+.pin-format-err:empty {
+    display: none;
+}
+
+.lock-box .pin-format-err {
+    width: min(90vw, 520px);
 }
 
 @keyframes shake {
